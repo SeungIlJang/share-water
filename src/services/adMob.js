@@ -16,13 +16,15 @@ const liveAdsEnabled = import.meta.env.VITE_ADMOB_LIVE !== 'false'
 const testAdsEnabled = import.meta.env.DEV || import.meta.env.VITE_ADMOB_TEST === 'true'
 const configuredBannerId = import.meta.env.VITE_ADMOB_BANNER_ID || PRODUCTION_BANNER_ID
 const bannerId = liveAdsEnabled ? configuredBannerId : TEST_BANNER_ID
-// ⚠️ 광고 전면 중단 (2026-11-03 ~ 2026-12-02 AdMob 계정 정지)
-// 무효 트래픽으로 정지됐고, 기간 중 추가 위반이면 영구 정지라 광고 요청 자체를 끊어 둔다.
-// 이 앱의 OTA 번들은 Cloudflare Pages(share-water-ota.pages.dev)에 있다. 다만 배포는
+// 광고 재개 (2026-12-04). 2026-11-03 ~ 12-04 동안 AdMob 계정이 무효 트래픽으로 정지돼
+// 광고 요청 자체를 끊어 뒀다. 12-04 에 AdSense 폴리시 센터가 "No current issues" 로 바뀌고
+// AdMob 콘솔도 리다이렉트 없이 열리는 것을 확인한 뒤 되살렸다(UMP 동의 메시지 1건 활성 확인).
+// ⚠️ 추가 위반이면 영구 정지다. 실광고 빌드에서 광고를 절대 탭하지 말 것 — 테스터에게도 같은 안내가 필요하다.
+// 이 앱은 프로덕션 전용이라 실 ID 를 쓴다. 테스트 트랙 앱은 광고를 아예 띄우지 않는 것이 규칙이다.
+// 이 앱의 OTA 번들은 Cloudflare Pages(share-water-ota.pages.dev)에 있다. 배포는
 // .github/workflows/deploy-ota.yml 이 main 푸시마다 대신 해준다(CLOUDFLARE_API_TOKEN
 // 시크릿 사용). 로컬에서 `npm run ota:deploy` 를 돌릴 필요는 없다.
-// 12/2 이후 되살리려면 ADS_ENABLED 를 true 로 바꿔 main 에 푸시하면 된다.
-const ADS_ENABLED = false
+const ADS_ENABLED = true
 const adsEnabled = ADS_ENABLED && (testAdsEnabled || (liveAdsEnabled && Boolean(configuredBannerId)))
 
 let initialized = false
