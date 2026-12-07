@@ -13,6 +13,7 @@ import { buildGpx, createGpxFilename } from '@/utils/gpx.js';
 import { gpxSaveErrorMessage, saveOrShareGpx } from '@/utils/gpxShare.js';
 import { visibleAreaRatio } from '@/utils/visibility.js';
 import { installMapLongPress } from '@/utils/mapLongPress.js';
+import { noteDirectionsLaunched } from '@/services/adMob.js';
 
 const props = defineProps({
   locations: { type: Array, required: true },
@@ -573,6 +574,8 @@ const openNaverRoute = async (locations) => {
     return;
   }
 
+  // 길찾기에서 돌아온 직후의 전면 광고를 준비한다(설정으로 켠 경우에만 동작).
+  noteDirectionsLaunched();
   const { AppLauncher } = await import('@capacitor/app-launcher');
   const probe = Capacitor.getPlatform() === 'android' ? 'com.nhn.android.nmap' : 'nmap://route';
   try {
