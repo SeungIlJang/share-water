@@ -4,7 +4,8 @@ import NaverMapMarker from '@/components/NaverMapMarker.vue';
 import { drinkingWaterData } from '@/assets/data.js';
 import { searchPlaces } from '@/assets/searchPlaces.js';
 import { getCurrentPosition } from '@/utils/geolocation.js';
-import { initializeAdMob } from '@/services/adMob.js';
+import { adFreeUntil, initializeAdMob, preloadInterstitial, showInterstitialAfterWaterAdded,
+  watchRewardedForAdFree } from '@/services/adMob.js';
 import { DEFAULT_SEARCH_RADIUS_METERS, SEARCH_RADIUS_OPTIONS } from '@/config.js';
 import { getDistanceKm, locationsWithinRadius } from '@/utils/distance.js';
 import { createCustomWater, loadCustomWater, saveCustomWater } from '@/utils/customWater.js';
@@ -37,6 +38,26 @@ const openAddWater = (position) => {
   addWaterName.value = '';
   addWaterMemo.value = '';
   addWaterError.value = '';
+  // 등록이 끝난 직후에 띄울 전면 광고를 미리 불러 둔다(조건이 안 되면 요청하지 않는다).
+  void preloadInterstitial();
+};
+
+// 보상형 광고: 사용자가 직접 골라 끝까지 보면 24시간 동안 전면 광고를 끈다.
+const rewardedOffer = ref(false);
+const rewardedBusy = ref(false);
+const adFreeUntilAt = ref(adFreeUntil());
+const adFreeHoursLeft = computed(() => Math.ceil((adFreeUntilAt.value - Date.now()) / 3_600_000));
+
+const watchAdFree = async () => {
+  if (rewardedBusy.value) return;
+  if (!window.confirm('광고를 끝까지 보면 24시간 동안 전면 광고가 나오지 않습니다. 광고를 볼까요?')) return;
+  rewardedBusy.value = true;
+  try {
+    const outcome = await watchRewardedForAdFree();
+    adFreeUntilAt.value = adFreeUntil();
+    if (outcome === 'gifted') window.alert('광고를 불러오지 못해 그냥 꺼 드렸어요. 24시간 동안 전면 광고가 나오지 않습니다.');
+    else if (outcome === 'dismissed') window.alert('광고를 끝까지 보지 않아 적용되지 않았습니다.');
+  } finally { rewardedBusy.value = false; }
 };
 
 const refreshSharedWater = async () => {
@@ -66,6 +87,7 @@ const addWater = async () => {
     selectedId.value = item.id;
     addWaterPosition.value = null;
     setSheetCollapsed(false);
+    void showInterstitialAfterWaterAdded();
   } catch (error) { addWaterError.value = error.message; }
   finally { isSavingWater.value = false; }
 };
@@ -284,7 +306,7 @@ const handleRegionChanged = (center) => {
 
 onMounted(async () => {
   window.addEventListener('share-water:update-status', handleUpdateStatus);
-  initializeAdMob();
+  void initializeAdMob().then((support) => { rewardedOffer.value = support.rewardedOffer; });
   document.addEventListener('visibilitychange', refreshSharedWater);
   sharedRefreshTimer = setInterval(refreshSharedWater, 60_000);
   void refreshSharedWater();
@@ -382,6 +404,12 @@ onUnmounted(() => {
           {{ searchStatus }}
         </p>
         <small v-if="sharedSyncError" class="shared-sync-error" role="status">{{ sharedSyncError }}</small>
+        <template v-if="rewardedOffer">
+          <small v-if="adFreeHoursLeft > 0" class="ad-free-status" role="status">전면 광고 꺼짐 · 약 {{ adFreeHoursLeft }}시간 남음</small>
+          <button v-else class="ad-free-btn" type="button" :disabled="rewardedBusy" @click="watchAdFree">
+            {{ rewardedBusy ? '광고 불러오는 중…' : '🎬 광고 보고 24시간 전면 광고 끄기' }}
+          </button>
+        </template>
         <div class="source-links">
           데이터 출처:
           <a
@@ -459,7 +487,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.container { position: fixed; inset: 0 0 var(--admob-banner-height, 0px); display: flex; flex-direction: column; background: #eef8fb; color: #16333d; user-select: none; }
+.container { position: fixed; inset: 0 0 env(safe-area-inset-bottom, 0px); display: flex; flex-direction: column; background: #eef8fb; color: #16333d; user-select: none; }
 .map-container { position: relative; flex: 1; min-height: 240px; }
 .brand-badge { position: absolute; z-index: 120; top: max(16px, env(safe-area-inset-top)); left: 16px; padding: 9px 14px; border-radius: 22px; background: rgba(255,255,255,.95); color: #087f8c; font-size: 15px; font-weight: 800; box-shadow: 0 2px 10px rgba(5, 77, 89, .2); }
 .brand-badge span { margin-right: 4px; }
@@ -495,6 +523,9 @@ ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))
 .custom-water-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; color: #087f8c; }
 .custom-water-actions button { padding: 5px 10px; border: 1px solid #cce8ed; border-radius: 8px; background: white; color: #a13f37; }
 .shared-sync-error { color: #a13f37; font-size: 10px; text-align: center; }
+.ad-free-btn { min-height: 30px; padding: 4px 10px; border: 1px dashed #b7dce2; border-radius: 8px; background: transparent; color: #52777e; font-size: 11px; }
+.ad-free-btn:disabled { opacity: .6; }
+.ad-free-status { color: #52777e; font-size: 10px; text-align: center; }
 .water-dialog-backdrop { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 18px; background: #16333d80; }
 .water-dialog { width: min(400px, 100%); max-height: 85dvh; overflow-y: auto; padding: 22px; border-radius: 16px; background: white; box-shadow: 0 5px 25px #16333d40; }
 .water-dialog h2 { margin: 0 0 10px; font-size: 19px; }
