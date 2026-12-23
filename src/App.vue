@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import NaverMapMarker from '@/components/NaverMapMarker.vue';
+import HelpGuide from '@/components/HelpGuide.vue';
 import { drinkingWaterData } from '@/assets/data.js';
 import { searchPlaces } from '@/assets/searchPlaces.js';
 import { getCurrentPosition } from '@/utils/geolocation.js';
@@ -31,6 +32,14 @@ const addWaterName = ref('');
 const addWaterMemo = ref('');
 const addWaterError = ref('');
 const deleteWaterId = ref(null);
+
+// 사용법은 처음 한 번 자동으로 보여 주고, 이후에는 지도의 버튼으로 연다.
+const GUIDE_SEEN_KEY = 'share-water-guide-seen';
+const guideOpen = ref(!localStorage.getItem(GUIDE_SEEN_KEY));
+const closeGuide = () => {
+  guideOpen.value = false;
+  localStorage.setItem(GUIDE_SEEN_KEY, '1');
+};
 
 const openAddWater = (position) => {
   addWaterDraftId = `custom-${crypto.randomUUID()}`;
@@ -342,6 +351,7 @@ onUnmounted(() => {
         @add-water="openAddWater"
       />
       <div v-if="!mapInfoOpen" class="brand-badge"><span>💧</span> 모두의 음수대</div>
+      <button v-if="!mapInfoOpen" class="guide-open-btn" type="button" @click="guideOpen = true">사용법</button>
     </section>
 
     <section class="bottom-container" :class="{ expanded: sheetExpanded, collapsed: sheetCollapsed }">
@@ -464,6 +474,7 @@ onUnmounted(() => {
         <div v-else class="empty">조건에 맞는 음수대가 없습니다.</div>
       </div>
     </section>
+    <HelpGuide v-if="guideOpen" @close="closeGuide" />
     <div v-if="addWaterPosition" class="water-dialog-backdrop" @click.self="!isSavingWater && (addWaterPosition = null)" @keydown.esc="!isSavingWater && (addWaterPosition = null)">
       <form class="water-dialog" role="dialog" aria-modal="true" aria-labelledby="add-water-title" @submit.prevent="addWater">
         <h2 id="add-water-title">이 위치에 음수대 추가</h2>
@@ -491,6 +502,7 @@ onUnmounted(() => {
 .map-container { position: relative; flex: 1; min-height: 240px; }
 .brand-badge { position: absolute; z-index: 120; top: max(16px, env(safe-area-inset-top)); left: 16px; padding: 9px 14px; border-radius: 22px; background: rgba(255,255,255,.95); color: #087f8c; font-size: 15px; font-weight: 800; box-shadow: 0 2px 10px rgba(5, 77, 89, .2); }
 .brand-badge span { margin-right: 4px; }
+.guide-open-btn { position: absolute; z-index: 120; top: max(16px, env(safe-area-inset-top)); right: 16px; min-width: 64px; height: 38px; padding: 0 14px; border: 1px solid #b7dce2; border-radius: 19px; background: rgba(255,255,255,.95); color: #087f8c; font-size: 13px; font-weight: 800; box-shadow: 0 2px 10px rgba(5, 77, 89, .2); }
 .bottom-container { height: 265px; padding: 12px; display: flex; gap: 12px; background: #eef8fb; border-top: 1px solid #cce8ed; }
 .sheet-handle { display: none; }
 .search-container { width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: white; box-shadow: 0 2px 8px rgba(8,127,140,.1); }
@@ -546,6 +558,7 @@ ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))
 
 @media (max-width: 768px) {
   .brand-badge { top: max(12px, env(safe-area-inset-top)); left: 12px; }
+  .guide-open-btn { top: max(12px, env(safe-area-inset-top)); right: 12px; }
   .map-container { min-height: 180px; }
   .bottom-container { height: 292px; flex-direction: column; gap: 7px; padding: 6px 10px 10px; overflow: hidden; transition: height .25s ease; }
   .bottom-container.expanded { height: 82vh; }
